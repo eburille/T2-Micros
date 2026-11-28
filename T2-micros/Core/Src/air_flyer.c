@@ -18,10 +18,11 @@
 #define TECLA_PREF_2     '0'
 
 
-#define DESLIGADO    0 //estado onde a maquina está desligada
-#define CONFIGURANDO 1 //estado onde a maquina está sendo escolhido o modo de funcionamento
-#define OPERANDO     2 //estado onde a maquina está operando
-#define PAUSADO      3 //estado onde a maquina está pausada
+#define DESLIGADO          0 //estado onde a maquina está desligada
+#define CONFIGURANDO       1 //estado onde a maquina está sendo escolhido o modo de funcionamento
+#define OPERANDO           2 //estado onde a maquina está operando
+#define PAUSADO      	   3 //estado onde a maquina está pausada
+#define ESCOLHENDO_RECEITA 4
 
 extern ADC_HandleTypeDef hadc1; //variavel do adc1 criada na main
 
@@ -38,6 +39,22 @@ static int temp_desejada = 180;
 static int temp_atual = 20; //provisorio por enquanto
 static int time_desejado = 0;
 static int time_restante = 0; //tempo que falta pra terminar a operacao
+static int pagina_receita = 0; // 0, 1 ou 2
+static int receita_selecionada = -1; // receitas vao do indice 0 a 6
+
+
+static const char *nomes_receitas[7] = {
+	"Batata Palito",
+	"Coxinha Frango",
+	"Carne",
+	"Camarao",
+	"Pao de Queijo",
+	"Pizza",
+	"Vegetais"
+};
+
+static const int times_receitas[7] = {240, 300, 300, 120, 180, 60, 180};
+static const int temps_receitas[7]  = {200, 200, 180, 160, 160, 180, 180};
 
 static int ler_temperatura (){
 
@@ -60,26 +77,43 @@ static void escreve_lcd(){
 
 
 	if (estado_atual == CONFIGURANDO){
-		snprintf(linha1, sizeof(linha1), "Configurando    ");
+
+		if (receita_selecionada >=0){
+			snprintf(linha1, sizeof(linha1), "%-16.16s", nomes_receitas[receita_selecionada]);
+		}
+		else{
+			snprintf(linha1, sizeof(linha1), "Configurando    ");
+		}
+
+
 		int min = time_desejado / 60;
 		int seg = time_desejado % 60;
 		snprintf(linha2, sizeof(linha2), "T:%3dC  %3d:%02d  ", temp_desejada, min, seg);
 	}
-
+	else if (estado_atual == ESCOLHENDO_RECEITA){
+		if (pagina_receita == 0){
+			snprintf(linha1, sizeof(linha1), "2:Batata 3:Frang");
+			snprintf(linha2, sizeof(linha2), "4:Carne   A:Prox");
+		}
+		else if (pagina_receita == 1){
+			snprintf(linha1, sizeof(linha1), "5:Camar. 6:P.Que");
+			snprintf(linha2, sizeof(linha2), "7:Pizza   A:Prox");
+		}
+		else if (pagina_receita == 2){
+			snprintf(linha1, sizeof(linha1), "8:Vegetais      ");
+			snprintf(linha2, sizeof(linha2), "B:Voltar  A:Prox");
+		}
+	}
 	else if (estado_atual == OPERANDO){
-		snprintf(linha1, sizeof(linha1), "Operando        ");
-
-
-
 		int min = time_restante / 60;
 		int seg = time_restante % 60;
+		snprintf(linha1, sizeof(linha1), "Operando        ");
 		snprintf(linha2, sizeof(linha2), "T:%3dC  %3d:%02d  ", temp_atual, min, seg);
 	}
 	else if (estado_atual == PAUSADO){
-		snprintf(linha1, sizeof(linha1), "Pausado         ");
-
 		int min = time_restante / 60;
 		int seg = time_restante % 60;
+		snprintf(linha1, sizeof(linha1), "Pausado         ");
 		snprintf(linha2, sizeof(linha2), "T:%3dC  %3d:%02d  ", temp_atual, min, seg);
 	}
 
@@ -104,6 +138,8 @@ void air_flyer_loop(){
 		}
 	}
 
+
+
 	if (tecla ==TECLA_POWER){
 		if (tecla_anterior != TECLA_POWER){
 			tempo_inicio_power = HAL_GetTick();
@@ -123,6 +159,7 @@ void air_flyer_loop(){
 			if (duracao >= 2000 && estado_atual == DESLIGADO && !acabou_de_desligar){ //se está segurando há 2s e estava desligado e nao recém desligou
 				estado_atual = CONFIGURANDO;
 				acabou_de_ligar = 1;
+				receita_selecionada = -1;
 				atualizar_lcd = 1;
 				temp_desejada = 180;
 				time_desejado = 0;
@@ -151,48 +188,84 @@ void air_flyer_loop(){
 		}
 
 	}
-	if (estado_atual == CONFIGURANDO && tecla != '\0' && tecla_anterior != tecla){
-		switch (tecla) {
-			case TECLA_TEMP_MAIS:
-				if (temp_desejada <=215){
-					temp_desejada += 5;
-					atualizar_lcd = 1;
-				} break;
+	if (tecla != '\0' && tecla_anterior != tecla){
+		if (estado_atual == CONFIGURANDO ){
+			switch (tecla) {
+				case TECLA_TEMP_MAIS:
+					if (temp_desejada <=215){
+						temp_desejada += 5;
+						receita_selecionada = -1;
+						atualizar_lcd = 1;
+					} break;
 
-			case TECLA_TEMP_MENOS:
-		    	if (temp_desejada >= 25){
-		    		temp_desejada -=5;
-		    		atualizar_lcd = 1;
-		    	}break;
+				case TECLA_TEMP_MENOS:
+				    if (temp_desejada >= 25){
+				    	temp_desejada -=5;
+				    	receita_selecionada = -1;
+				    	atualizar_lcd = 1;
+				    }break;
 
-			case TECLA_TIME_MAIS:
-		    	if (time_desejado <= 7170){
-		    		time_desejado +=30;
-		    		atualizar_lcd = 1;
-		    	}break;
+				case TECLA_TIME_MAIS:
+				    if (time_desejado <= 7170){
+				    	time_desejado +=30;
+				    	receita_selecionada = -1;
+					    atualizar_lcd = 1;
+				    }break;
 
-			case TECLA_TIME_MENOS:
-		    	if (time_desejado >= 30){
-		    		time_desejado -=30;
-		    		atualizar_lcd = 1;
-		    	}break;
+				case TECLA_TIME_MENOS:
+					if (time_desejado >= 30){
+						time_desejado -=30;
+						receita_selecionada = -1;
+						atualizar_lcd = 1;
+				}break;
 
-			case TECLA_MAIS_2MIN:  /* +2 min */ break;
+				case TECLA_MAIS_2MIN:  /* +2 min */ break;
 
-			case TECLA_RECEITAS:   /* receitas */ break;
+				case TECLA_RECEITAS:
+					pagina_receita = 0;
+					estado_atual = ESCOLHENDO_RECEITA;
+					atualizar_lcd= 1;
+					break;
 
-			case TECLA_PREF_1:     /* carrega preferido 1 */ break;
+				case TECLA_PREF_1:     /* carrega preferido 1 */ break;
 
-			case TECLA_PREF_2:     /* carrega preferido 2 */ break;
+				case TECLA_PREF_2:     /* carrega preferido 2 */ break;
 
-			case TECLA_EDIT_OK:    /* edita/salva preferido */ break;
+				case TECLA_EDIT_OK:    /* edita/salva preferido */ break;
 
-			case TECLA_VENT_MAIS:   /* +10%  */ break;
+				case TECLA_VENT_MAIS:   /* +10%  */ break;
 
-			case TECLA_VENT_MENOS:  /* -10%  */ break;
-		    default: break;
+				case TECLA_VENT_MENOS:  /* -10%  */ break;
+
+				default: break;
+			}
+		}
+		else if (estado_atual == ESCOLHENDO_RECEITA){
+			char min_tecla = (pagina_receita * 3) + '2';
+			char max_tecla = min_tecla + 2;
+			if (pagina_receita == 2){
+				max_tecla = '8';
+			}
+			if (tecla >= min_tecla && tecla <= max_tecla){
+				int idx = tecla - '2';
+				receita_selecionada = idx;
+				temp_desejada = temps_receitas[idx];
+				time_desejado = times_receitas[idx];
+				estado_atual = CONFIGURANDO;
+				atualizar_lcd = 1;
+			}
+			else if (tecla == TECLA_RECEITAS){
+				pagina_receita = (pagina_receita + 1) % 3; //avanca pra proxima pagina e reinicia do 0 quando passar de 3
+				atualizar_lcd = 1;
+			}
+			else if (tecla == TECLA_EDIT_OK){
+				estado_atual = CONFIGURANDO; //volta pro estado de configurar
+				atualizar_lcd = 1;
+			}
+
 		}
 	}
+
 
 	if (estado_atual == OPERANDO) {
 	    if ((HAL_GetTick() - ultimo_tick_1s) >= 1000) {
