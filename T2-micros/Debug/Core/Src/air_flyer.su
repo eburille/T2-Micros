@@ -1,0 +1,2 @@
+../Core/Src/air_flyer.c:40:13:escreve_lcd	80	static
+../Core/Src/air_flyer.c:87:6:air_flyer_loop	16	static

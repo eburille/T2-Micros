@@ -1,0 +1,3 @@
+../Core/Src/teclado.c:5:13:debouncer	24	static
+../Core/Src/teclado.c:28:6:init_teclado	32	static
+../Core/Src/teclado.c:47:6:ler_teclado	8	static
