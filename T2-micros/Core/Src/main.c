@@ -98,7 +98,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   init_teclado();
   lcd_init();
-
+  HAL_ADC_Start(&hadc1);
 
   /* USER CODE END 2 */
 

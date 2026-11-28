@@ -1,2 +1,3 @@
-../Core/Src/air_flyer.c:40:13:escreve_lcd	5
-../Core/Src/air_flyer.c:87:6:air_flyer_loop	31
+../Core/Src/air_flyer.c:42:12:ler_temperatura	1
+../Core/Src/air_flyer.c:50:13:escreve_lcd	5
+../Core/Src/air_flyer.c:97:6:air_flyer_loop	34

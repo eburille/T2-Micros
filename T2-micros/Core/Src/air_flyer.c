@@ -23,6 +23,8 @@
 #define OPERANDO     2 //estado onde a maquina está operando
 #define PAUSADO      3 //estado onde a maquina está pausada
 
+extern ADC_HandleTypeDef hadc1; //variavel do adc1 criada na main
+
 
 static int estado_atual = DESLIGADO;
 static char tecla_anterior = '\0';
@@ -36,6 +38,14 @@ static int temp_desejada = 180;
 static int temp_atual = 20; //provisorio por enquanto
 static int time_desejado = 0;
 static int time_restante = 0; //tempo que falta pra terminar a operacao
+
+static int ler_temperatura (){
+
+	uint32_t val = HAL_ADC_GetValue(&hadc1);
+	return 20 + val*200/4095; //converte pra faixa de 20 graus a 220
+
+}
+
 
 static void escreve_lcd(){
 
@@ -86,6 +96,14 @@ static void escreve_lcd(){
 
 void air_flyer_loop(){
 	char tecla = ler_teclado();
+	int nova_temp = ler_temperatura();
+	if (nova_temp != temp_atual){
+		temp_atual = nova_temp;
+		if (estado_atual == OPERANDO || estado_atual == PAUSADO){
+			atualizar_lcd = 1;
+		}
+	}
+
 	if (tecla ==TECLA_POWER){
 		if (tecla_anterior != TECLA_POWER){
 			tempo_inicio_power = HAL_GetTick();
