@@ -1,6 +1,0 @@
-../Core/Src/lcd.c:3:13:lcd_escreve_nibble	16	static
-../Core/Src/lcd.c:10:6:lcd_cmd	16	static
-../Core/Src/lcd.c:29:6:lcd_data	16	static
-../Core/Src/lcd.c:49:6:lcd_init	32	static
-../Core/Src/lcd.c:75:6:envia_string	24	static
-../Core/Src/lcd.c:84:6:limpa_lcd	8	static

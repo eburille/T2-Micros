@@ -1,6 +1,0 @@
-../Core/Src/lcd.c:3:13:lcd_escreve_nibble	1
-../Core/Src/lcd.c:10:6:lcd_cmd	1
-../Core/Src/lcd.c:29:6:lcd_data	1
-../Core/Src/lcd.c:49:6:lcd_init	1
-../Core/Src/lcd.c:75:6:envia_string	3
-../Core/Src/lcd.c:84:6:limpa_lcd	1

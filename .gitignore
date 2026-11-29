@@ -1,0 +1,23 @@
+# Pastas de saída da compilação (binários, objetos, makefiles gerados)
+Debug/
+Release/
+
+# Arquivos gerados pelo compilador e linker ARM
+*.o
+*.d
+*.su
+*.cyclo
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+
+# Configurações locais de debug e metadados do Eclipse / STM32CubeIDE
+*.launch
+.settings/
+.metadata/
+
+# Backups temporários criados pelo STM32CubeMX ao regenerar o .ioc
+*.ioc.bak
+*~
