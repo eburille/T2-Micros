@@ -130,7 +130,7 @@ static void escreve_lcd(){
 
 void air_flyer_loop(){
 
-	TIM3->ARR = 3996;
+
 
 
 	char tecla = ler_teclado();
