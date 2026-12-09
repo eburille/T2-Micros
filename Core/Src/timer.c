@@ -30,7 +30,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim){
 
 		HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
 
-		//testa_pwm();
+		testa_pwm();
 
 		if (contador_temporizador > tempo_desejado_temporizador * 2){
 			periodo_concluido = TEMPO_CONCLUIDO;

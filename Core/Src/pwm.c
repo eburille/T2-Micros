@@ -3,6 +3,9 @@
 
 extern TIM_HandleTypeDef htim3;
 
+char pwm_ventilacao = 0;
+char pwm_cozimento = 0;
+
 void set_pwm_ventilacao(float duty_cycle){
 	// Alterar Channel 1 (PA6) - valores de 0 a 63937
 	int novo_pulso_ch = (int) duty_cycle * 63937 / 100;

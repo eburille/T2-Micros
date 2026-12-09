@@ -3,6 +3,8 @@
 #include "teclado.h"
 #include <stdio.h>
 #include "lcd.h"
+#include "led_aviso.h"
+#include "porta.h"
 
 #define TECLA_POWER      '1'
 #define TECLA_TEMP_MAIS  '2'
@@ -23,6 +25,7 @@
 #define OPERANDO           2 //estado onde a maquina está operando
 #define PAUSADO      	   3 //estado onde a maquina está pausada
 #define ESCOLHENDO_RECEITA 4
+#define EDITA_PREFERIDO    5
 
 extern ADC_HandleTypeDef hadc1; //variavel do adc1 criada na main
 
@@ -41,26 +44,49 @@ static int time_desejado = 0;
 static int time_restante = 0; //tempo que falta pra terminar a operacao
 static int pagina_receita = 0; // 0, 1 ou 2
 static int receita_selecionada = -1; // receitas vao do indice 0 a 6
+static int metade_avisada = 0; //vira 1 assim que o led de metade for ligado nesse cozimento
+static int porta_aberta_anterior = 0; //estado da porta na rodada anterior do loop, pra detectar abriu/fechou
+static int pausado_pela_porta = 0; //1 quando o PAUSADO atual foi causado pela porta aberta (nao pelo botao power)
 
 
-static const char *nomes_receitas[7] = {
+static char *nomes_receitas[9] = {
 	"Batata Palito",
 	"Coxinha Frango",
 	"Carne",
 	"Camarao",
 	"Pao de Queijo",
 	"Pizza",
-	"Vegetais"
+	"Vegetais",
+	"Preferido 1",
+	"Preferido 2"
 };
 
-static const int times_receitas[7] = {240, 300, 300, 120, 180, 60, 180};
-static const int temps_receitas[7]  = {200, 200, 180, 160, 160, 180, 180};
+// 0 - 7 = receitas padrão             8 - 9 = Receitas preferidas
+static int times_receitas[9]  = {240, 300, 300, 120, 180, 60, 180, 0, 0};
+static int temps_receitas[9]  = {200, 200, 180, 160, 160, 180, 180, 0, 0};
+static int virar_receitas[9]  = {1, 1, 1, 1, 0, 0, 1, 0, 0}; //1 = essa receita precisa virar na metade, 0 = nao precisa
+static int ar_receitas[9]     = {90, 90, 80, 80, 80, 80, 60, 0, 0};
 
 static int ler_temperatura (){
 
 	uint32_t val = HAL_ADC_GetValue(&hadc1);
 	return 20 + val*200/4095; //converte pra faixa de 20 graus a 220
 
+}
+
+/* Liga o led de aviso quando o cozimento de uma receita pre-programada
+   (receita_selecionada >= 0) chega na metade do tempo original (time_desejado),
+   mas so para as receitas marcadas com virar_receitas[idx] == 1 (que precisam
+   ser viradas na metade do preparo). So dispara uma vez por cozimento, por
+   causa da flag metade_avisada. */
+static void verifica_metade_receita(){
+
+	if (!metade_avisada && receita_selecionada >= 0
+			&& virar_receitas[receita_selecionada] == 1
+			&& time_restante <= time_desejado/2){
+		liga_led_aviso();
+		metade_avisada = 1;
+	}
 }
 
 
@@ -70,6 +96,7 @@ static void escreve_lcd(){
 	char linha2[17];
 
 	if (estado_atual == DESLIGADO){
+
 		limpa_lcd();
 		return;
 	}
@@ -142,6 +169,24 @@ void air_flyer_loop(){
 		}
 	}
 
+	int porta_aberta_agora = porta_esta_aberta();
+	if (porta_aberta_agora && !porta_aberta_anterior){ //a porta acabou de abrir
+		desliga_led_aviso(); //se o aviso de metade estiver aceso, apaga
+		if (estado_atual == OPERANDO){
+			estado_atual = PAUSADO; //pausa automaticamente enquanto a porta estiver aberta
+			pausado_pela_porta = 1;
+			atualizar_lcd = 1;
+		}
+	}
+	else if (!porta_aberta_agora && porta_aberta_anterior){ //a porta acabou de fechar
+		if (pausado_pela_porta){ //so despausa sozinho se quem pausou foi a porta (nao um pause manual no power)
+			estado_atual = OPERANDO;
+			pausado_pela_porta = 0;
+			atualizar_lcd = 1;
+		}
+	}
+	porta_aberta_anterior = porta_aberta_agora;
+
 
 
 	if (tecla ==TECLA_POWER){
@@ -173,6 +218,7 @@ void air_flyer_loop(){
 				estado_atual = DESLIGADO;
 				atualizar_lcd = 1;
 				acabou_de_desligar = 1;
+				desliga_led_aviso(); //se desligou no meio de um cozimento, apaga o aviso
 			}
 
 		}
@@ -183,6 +229,8 @@ void air_flyer_loop(){
 				time_restante = time_desejado; //ao iniciar, o tempo restante é o tempo desejado
 				estado_atual = OPERANDO; //inicia o funcionamento
 				atualizar_lcd = 1;
+				metade_avisada = 0; //novo cozimento comecando: reseta o aviso de metade
+				desliga_led_aviso();
 
 			}
 			else if (estado_atual == PAUSADO){
@@ -223,7 +271,12 @@ void air_flyer_loop(){
 						atualizar_lcd = 1;
 				}break;
 
-				case TECLA_MAIS_2MIN:  /* +2 min */ break;
+				case TECLA_MAIS_2MIN:
+					if (time_desejado <= 7080){ //mesmo teto de 7200s (120min) usado pelas teclas de tempo
+						time_desejado += 120; //+2 minutos de uma vez
+						receita_selecionada = -1; //deixou de ser exatamente a receita selecionada
+						atualizar_lcd = 1;
+					} break;
 
 				case TECLA_RECEITAS:
 					pagina_receita = 0;
@@ -231,11 +284,15 @@ void air_flyer_loop(){
 					atualizar_lcd= 1;
 					break;
 
+
 				case TECLA_PREF_1:     /* carrega preferido 1 */ break;
 
 				case TECLA_PREF_2:     /* carrega preferido 2 */ break;
 
 				case TECLA_EDIT_OK:    /* edita/salva preferido */ break;
+					estado_atual = EDITA_PREFERIDO;
+					edit_pref_index = 0;
+					display_edit_pref(edit_pref_index);
 
 				case TECLA_VENT_MAIS:   /* +10%  */ break;
 
@@ -267,8 +324,59 @@ void air_flyer_loop(){
 				atualizar_lcd = 1;
 			}
 
+		}else if (estado_atual == EDITA_PREFERIDO){
+			switch (tecla){
+				case TECLA_VENT_MAIS:
+					if (ar_receitas[edit_pref_index + 7] >= 100){break;}
+					ar_receitas[edit_pref_index + 7] = ar_receitas[edit_pref_index + 7] + 10;
+					break;
+
+				case TECLA_VENT_MENOS:
+					if (times_receitas[edit_pref_index + 7] <= 0){break;}
+					times_receitas[edit_pref_index + 7] = times_receitas[edit_pref_index + 7] - 10;
+					break;
+
+				case TECLA_TEMP_MAIS:
+					if (temps_receitas[edit_pref_index + 7] >= 220){break;}
+					temps_receitas[edit_pref_index + 7] = temps_receitas[edit_pref_index + 7] + 10;
+					break;
+
+				case TECLA_TEMP_MENOS:
+					if (temps_receitas[edit_pref_index + 7] >= 220){break;}
+					temps_receitas[edit_pref_index + 7] = temps_receitas[edit_pref_index + 7] - 10;
+					break;
+
+				case TECLA_TIME_MAIS:
+					if (times_receitas[edit_pref_index + 7] <= 0){break;}
+					times_receitas[edit_pref_index + 7] = times_receitas[edit_pref_index + 7] + 30;
+					break;
+
+				case TECLA_TIME_MENOS:
+					if (times_receitas[edit_pref_index + 7] <= 0){break;}
+					times_receitas[edit_pref_index + 7] = times_receitas[edit_pref_index + 7] - 30;
+					break;
+
+				case TECLA_EDIT_OK:
+					salva_preferidos();
+					estado_atual = CONFIGURANDO;
+					break;
+
+				case TECLA_PREF_1:
+					edit_pref_index = 1;
+					break;
+
+				case TECLA_PREF_2:
+					edit_pref_index = 2;
+					break;
+
+
+				default: break;
+
+				atualizar_lcd = 1;
+			}
 		}
 	}
+
 
 
 	if (estado_atual == OPERANDO) {
@@ -278,10 +386,13 @@ void air_flyer_loop(){
 	        if (time_restante > 0) {
 	            time_restante--;
 	            atualizar_lcd = 1;
+	            verifica_metade_receita();
 	        }
 	        else{ //terminou a contagem
 	        	estado_atual = CONFIGURANDO;
 	        	atualizar_lcd = 1;
+	        	metade_avisada = 0;
+	        	desliga_led_aviso();
 	        }
 	    }
 	} else {
