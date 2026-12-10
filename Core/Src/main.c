@@ -25,6 +25,7 @@
 #include "teclado.h"
 #include "lcd.h"
 #include "timer.h"
+#include "pwm.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -109,6 +110,8 @@ int main(void)
   init_teclado();
   lcd_init();
 
+  le_preferidos();
+  init_pwm();
   /* USER CODE END 2 */
 
   /* Infinite loop */

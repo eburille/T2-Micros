@@ -4,6 +4,7 @@
 
 // Função loop principal
 void air_flyer_loop();
+void le_preferidos();
 
 #endif
 

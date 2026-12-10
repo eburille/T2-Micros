@@ -7,5 +7,6 @@
 extern int periodo_concluido;
 
 void delay_ms(int ms);
+void temporizador(int ms);
 
 #endif

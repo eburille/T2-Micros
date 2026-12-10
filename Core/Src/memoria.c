@@ -4,6 +4,10 @@
 #include "stm32f1xx_hal_flash.h"
 #include "stm32f1xx_hal_flash_ex.h"
 
+#define FLASH_USER_ADDR  0x0800FC00
+
+Memoria memoria_stm = {};
+
 void salvar_memoria(){
 	HAL_FLASH_Unlock();
 
@@ -16,7 +20,7 @@ void salvar_memoria(){
 
 	HAL_FLASHEx_Erase(&eraseInit, &pageError); // apaga a page inteira antes de escrever
 
-	uint32_t *dados   = (uint32_t *)mem;
+	uint32_t *dados   = (uint32_t *)&memoria_stm;
 	uint16_t numWords = sizeof(Memoria) / 4;   // 10 ints = 10 words (40 bytes)
 
 	for (uint16_t i = 0; i < numWords; i++) {
@@ -28,7 +32,7 @@ void salvar_memoria(){
 
 void ler_memoria(){
 	uint32_t *flashPtr = (uint32_t *)FLASH_USER_ADDR;
-	uint32_t *destino  = (uint32_t *)mem;
+	uint32_t *destino  = (uint32_t *)&memoria_stm;
 	uint16_t numWords  = sizeof(Memoria) / 4;
 
 	for (uint16_t i = 0; i < numWords; i++) {
