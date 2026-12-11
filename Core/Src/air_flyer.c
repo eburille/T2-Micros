@@ -47,12 +47,13 @@ static int temp_desejada = 180;
 static int temp_atual = 20; //provisorio por enquanto
 static int time_desejado = 0;
 static int time_restante = 0; //tempo que falta pra terminar a operacao
+static int vento_desejado = 0;
 static int pagina_receita = 0; // 0, 1 ou 2
 static int receita_selecionada = -1; // receitas vao do indice 0 a 6
 static int metade_avisada = 0; //vira 1 assim que o led de metade for ligado nesse cozimento
 static int porta_aberta_anterior = 0; //estado da porta na rodada anterior do loop, pra detectar abriu/fechou
 static int pausado_pela_porta = 0; //1 quando o PAUSADO atual foi causado pela porta aberta (nao pelo botao power)
-
+static int flag_2min = 0;
 
 static char *nomes_receitas[9] = {
 	"Batata Palito",
@@ -70,7 +71,7 @@ static char *nomes_receitas[9] = {
 int times_receitas[9]  = {240, 300, 300, 120, 180, 60, 180, 0, 0};
 int temps_receitas[9]  = {200, 200, 180, 160, 160, 180, 180, 0, 0};
 int virar_receitas[9]  = {1, 1, 1, 1, 0, 0, 1, 0, 0}; //1 = essa receita precisa virar na metade, 0 = nao precisa
-int ar_receitas[9]     = {90, 90, 80, 80, 80, 80, 60, 0, 0};
+int ar_receitas[10]     = {90, 90, 80, 80, 80, 80, 60, 0, 0, 80};
 
 char edit_pref_index = 1;
 
@@ -232,7 +233,7 @@ void controla_temp(){
 		set_pwm_cozimento(0);
 		return;
 	}
-	pwm = (int) 0.5 * erro;
+	pwm = (int) erro / 2;
 	set_pwm_cozimento(pwm);
 }
 
@@ -248,18 +249,24 @@ void air_flyer_loop(){
 	}
 
 	if (estado_atual == OPERANDO){
-		set_pwm_ventilacao(ar_receitas[receita_selecionada]);
+		if (receita_selecionada == -1){
+			set_pwm_ventilacao(80);
+		}else{
+			set_pwm_ventilacao(ar_receitas[receita_selecionada]);
+		}
 		controla_temp();
 	}else if (estado_atual == PRE_AQUECIMENTO){
 		controla_temp();
 		if (periodo_concluido == TEMPO_CONCLUIDO){
-			estado_atual = OPERANDO;
-			atualizar_lcd = 1;
-			set_pwm_ventilacao(100);
+			if ((temp_desejada - temp_atual) <= 0){
+				estado_atual = OPERANDO;
+				atualizar_lcd = 1;
+				set_pwm_ventilacao(100);
+			}
 		}
 	}else{
 		set_pwm_ventilacao(0);
-		set_pwm_ventilacao(0);
+		set_pwm_cozimento(0);
 	}
 
 	int porta_aberta_agora = porta_esta_aberta();
@@ -327,6 +334,7 @@ void air_flyer_loop(){
 				temporizador(20 * 1000);
 			}
 			else if (estado_atual == PAUSADO){
+				set_pwm_ventilacao(100);
 				estado_atual = OPERANDO; //despausa
 				atualizar_lcd = 1;
 			}
@@ -366,9 +374,12 @@ void air_flyer_loop(){
 
 				case TECLA_MAIS_2MIN:
 					if (time_desejado <= 7080){ //mesmo teto de 7200s (120min) usado pelas teclas de tempo
-						time_desejado += 120; //+2 minutos de uma vez
+						time_restante = 120; //+2 minutos de uma vez
+						temp_desejada = 180;
 						receita_selecionada = -1; //deixou de ser exatamente a receita selecionada
 						atualizar_lcd = 1;
+						estado_atual = OPERANDO;
+						flag_2min = 1;
 					} break;
 
 				case TECLA_RECEITAS:
@@ -443,12 +454,12 @@ void air_flyer_loop(){
 
 				case TECLA_TEMP_MAIS:
 					if (temps_receitas[edit_pref_index + 6] >= 220){break;}
-					temps_receitas[edit_pref_index + 6] = temps_receitas[edit_pref_index + 6] + 10;
+					temps_receitas[edit_pref_index + 6] = temps_receitas[edit_pref_index + 6] + 5;
 					break;
 
 				case TECLA_TEMP_MENOS:
-					if (temps_receitas[edit_pref_index + 6] <= 0){break;}
-					temps_receitas[edit_pref_index + 6] = temps_receitas[edit_pref_index + 6] - 10;
+					if (temps_receitas[edit_pref_index + 6] <= 20){break;}
+					temps_receitas[edit_pref_index + 6] = temps_receitas[edit_pref_index + 6] - 5;
 					break;
 
 				case TECLA_TIME_MAIS:
@@ -487,6 +498,14 @@ void air_flyer_loop(){
 
 			}
 			atualizar_lcd = 1;
+		}else if (estado_atual == OPERANDO && flag_2min == 1){
+			switch (tecla){
+				case TECLA_MAIS_2MIN:
+					time_restante += 120;
+					if (time_restante >= 2*60*60){
+						time_restante = 2*60*60;
+					}
+			}
 		}
 	}
 
@@ -503,6 +522,8 @@ void air_flyer_loop(){
 	        }
 	        else{ //terminou a contagem
 	        	estado_atual = CONFIGURANDO;
+	        	flag_2min = 0;
+	        	receita_selecionada = -1;
 	        	atualizar_lcd = 1;
 	        	metade_avisada = 0;
 	        	desliga_led_aviso();
