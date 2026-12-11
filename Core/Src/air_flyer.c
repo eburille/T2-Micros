@@ -241,6 +241,8 @@ void air_flyer_loop(){
 
 	char tecla = ler_teclado();
 	int nova_temp = ler_temperatura();
+	char estado_anterior;
+
 	if (nova_temp != temp_atual){
 		temp_atual = nova_temp;
 		if (estado_atual == OPERANDO || estado_atual == PAUSADO || estado_atual == PRE_AQUECIMENTO){
@@ -270,22 +272,26 @@ void air_flyer_loop(){
 	}
 
 	int porta_aberta_agora = porta_esta_aberta();
-	if (porta_aberta_agora && !porta_aberta_anterior){ //a porta acabou de abrir
+	if (porta_aberta_agora ){ //a porta acabou de abrir
 		desliga_led_aviso(); //se o aviso de metade estiver aceso, apaga
-		if (estado_atual == OPERANDO){
+		if (estado_atual == OPERANDO || estado_atual == PRE_AQUECIMENTO){
+			estado_anterior = estado_atual;
+			pause_temporizador();
 			estado_atual = PAUSADO; //pausa automaticamente enquanto a porta estiver aberta
 			pausado_pela_porta = 1;
 			atualizar_lcd = 1;
 		}
 	}
-	else if (!porta_aberta_agora && porta_aberta_anterior){ //a porta acabou de fechar
+	else if (!porta_aberta_agora ){ //a porta acabou de fechar
 		if (pausado_pela_porta){ //so despausa sozinho se quem pausou foi a porta (nao um pause manual no power)
-			estado_atual = OPERANDO;
+			estado_atual = estado_anterior;
 			pausado_pela_porta = 0;
 			atualizar_lcd = 1;
+			start_temporizador();
 		}
 	}
 	porta_aberta_anterior = porta_aberta_agora;
+
 
 
 

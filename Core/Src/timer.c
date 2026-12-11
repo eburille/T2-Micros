@@ -6,6 +6,7 @@ int contador_meio_ms;
 int contador_temporizador;
 int tempo_desejado_temporizador;
 int periodo_concluido;
+int pause = 0;
 
 
 void testa_pwm(){
@@ -26,7 +27,9 @@ void testa_pwm(){
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim){
 
 	if (htim->Instance == TIM2){ // Entra no If a cada 0.5ms
+
 		contador_meio_ms++;
+
 
 		HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
 
@@ -35,7 +38,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim){
 		if (contador_temporizador > tempo_desejado_temporizador * 2){
 			periodo_concluido = TEMPO_CONCLUIDO;
 		}
-		contador_temporizador++;
+
+
+		if (pause == 0){
+			contador_temporizador++;
+		}
+
 
 	}
 }
@@ -48,11 +56,20 @@ void temporizador(int ms){
 
 	tempo_desejado_temporizador = ms;
 	contador_temporizador = 0;
+	pause = 0;
+}
+
+void pause_temporizador(){
+	pause = 1;
+}
+
+void start_temporizador(){
+	pause = 0;
 }
 
 // Essa funçao é bloqueante
-void delay_ms(int ms){
+void delay_ms(int meio_ms){
 	contador_meio_ms = 0;
-	while (contador_meio_ms < ms * 2){}
+	while (contador_meio_ms < meio_ms){}
 
 }

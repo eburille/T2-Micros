@@ -1,6 +1,6 @@
 #include "teclado.h"
 
-#define BOUNCE 7
+#define BOUNCE 6
 
 static char debouncer(uint16_t pin) {
     char count = 0;
