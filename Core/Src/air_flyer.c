@@ -28,9 +28,9 @@
 #define CONFIGURANDO       1 //estado onde a maquina está sendo escolhido o modo de funcionamento
 #define OPERANDO           2 //estado onde a maquina está operando
 #define PAUSADO      	   3 //estado onde a maquina está pausada
-#define ESCOLHENDO_RECEITA 4
-#define EDITA_PREFERIDO    5
-#define PRE_AQUECIMENTO    6
+#define ESCOLHENDO_RECEITA 4 //estado onde está selecionando a receita
+#define EDITA_PREFERIDO    5 //estado onde está editando as receitas preferidas
+#define PRE_AQUECIMENTO    6 //estado onde está pre aquecendo
 
 extern ADC_HandleTypeDef hadc1; //variavel do adc1 criada na main
 
@@ -97,7 +97,7 @@ static void verifica_metade_receita(){
 	}
 }
 
-
+//escreve no lcd as informacoes baseado no estado em que está
 static void escreve_lcd(){
 
 	char linha1[17];
@@ -175,7 +175,7 @@ static void escreve_lcd(){
 	envia_string(linha2);
 }
 
-
+// salva as receitas preferidas no buffer `memoria_stm` e chama a função que escreve o buffer na memoria não volátil
 void salva_preferidos(){
 	memoria_stm.preferida1_time    = times_receitas[7];
 	memoria_stm.preferida1_temp    = temps_receitas[7];
@@ -189,6 +189,7 @@ void salva_preferidos(){
 	salvar_memoria();
 }
 
+//le as informacoes das receitas preferidas da memoria nao volatil e atribuiu nos arrays de receitas cuidando o intervalo de valores
 void le_preferidos(){
 	ler_memoria();
 
@@ -226,6 +227,7 @@ void le_preferidos(){
 	}
 }
 
+//controlador proporcional para a temperatura
 void controla_temp(){
 	int erro = temp_desejada - temp_atual;
 	int pwm;
@@ -237,16 +239,18 @@ void controla_temp(){
 	set_pwm_cozimento(pwm);
 }
 
+//loop principal do programa
 void air_flyer_loop(){
 
 	char tecla = ler_teclado();
 	int nova_temp = ler_temperatura();
 	char estado_anterior;
 
+	//le a temperatura
 	if (nova_temp != temp_atual){
 		temp_atual = nova_temp;
 		if (estado_atual == OPERANDO || estado_atual == PAUSADO || estado_atual == PRE_AQUECIMENTO){
-			atualizar_lcd = 1;
+			atualizar_lcd = 1; //flag que indica que pode atuaalizar o lcd
 		}
 	}
 
@@ -306,7 +310,7 @@ void air_flyer_loop(){
 				estado_atual = PAUSADO;
 				acabou_de_pausar = 1;
 				atualizar_lcd = 1;
-				//dai as funcoes de pausar pwm e tals
+
 			}
 		}
 		else{
@@ -352,21 +356,21 @@ void air_flyer_loop(){
 			switch (tecla) {
 				case TECLA_TEMP_MAIS:
 					if (temp_desejada <=215){
-						temp_desejada += 5;
+						temp_desejada += 5; //incrementa temperatura de 5 em 5, limitando em 220
 						receita_selecionada = -1;
 						atualizar_lcd = 1;
 					} break;
 
 				case TECLA_TEMP_MENOS:
 				    if (temp_desejada >= 25){
-				    	temp_desejada -=5;
+				    	temp_desejada -=5; //decrementa temperatura de 5 em 5, limitando em 20
 				    	receita_selecionada = -1;
 				    	atualizar_lcd = 1;
 				    }break;
 
 				case TECLA_TIME_MAIS:
 				    if (time_desejado <= 7170){
-				    	time_desejado +=30;
+				    	time_desejado +=30; //incrementa tempo de 30 em 30 segundos, limitando em 2horas
 				    	receita_selecionada = -1;
 					    atualizar_lcd = 1;
 				    }break;
@@ -379,10 +383,10 @@ void air_flyer_loop(){
 				}break;
 
 				case TECLA_MAIS_2MIN:
-					if (time_desejado <= 7080){ //mesmo teto de 7200s (120min) usado pelas teclas de tempo
+					if (time_desejado <= 7080){ //limita em 2horas
 						time_restante = 120; //+2 minutos de uma vez
 						temp_desejada = 180;
-						receita_selecionada = -1; //deixou de ser exatamente a receita selecionada
+						receita_selecionada = -1; //deixou de ser a receita selecionada
 						atualizar_lcd = 1;
 						estado_atual = OPERANDO;
 						flag_2min = 1;
@@ -446,7 +450,7 @@ void air_flyer_loop(){
 				atualizar_lcd = 1;
 			}
 
-		}else if (estado_atual == EDITA_PREFERIDO){
+		}else if (estado_atual == EDITA_PREFERIDO){ //atualiza as informacoes do preferido dependendo da tecla pressionada
 			switch (tecla){
 				case TECLA_VENT_MAIS:
 					if (ar_receitas[edit_pref_index + 6] >= 100){break;}
@@ -539,6 +543,7 @@ void air_flyer_loop(){
 	    // matem sincronizado se estiver pausado
 	    ultimo_tick_1s = HAL_GetTick();
 	}
+
 	if (atualizar_lcd){
 		escreve_lcd();
 		atualizar_lcd = 0;
